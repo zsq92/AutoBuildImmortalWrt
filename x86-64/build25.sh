@@ -73,8 +73,8 @@ PACKAGES="$PACKAGES nginx-ssl luci-nginx nginx-mod-luci nginx-mod-ubus nginx-ssl
 PACKAGES="$PACKAGES luci-app-airplay2 shairport-sync-openssl luci-app-mwan3 luci-app-wol luci-app-timewol"
 PACKAGES="$PACKAGES dae daed coreutils wget-ssl unzip zoneinfo-all ip-full ipset tcping"
 PACKAGES="$PACKAGES v2ray-geoip v2ray-geosite"
-# rtp2httpd 三件套精确锁定 GitHub 官方 3.17.2（避免在线源 26.298 打包版与 LuCI 错配）
-PACKAGES="$PACKAGES luci-app-rtp2httpd=3.17.2-r1 luci-i18n-rtp2httpd-zh-cn=3.17.2"
+# rtp2httpd 主程序 3.17.2 由本地 packages 目录提供（在线源无同名主包）；配套 LuCI apk 随固件附带
+PACKAGES="$PACKAGES rtp2httpd"
 # ======== shell/apk-custom-packages.sh =======
 # 合并imm仓库以外的第三方插件 暂时注释
 PACKAGES="$PACKAGES $CUSTOM_PACKAGES"
@@ -158,7 +158,14 @@ for RTP2_APK in \
   fi
 done
 
-# 3) 证书映射目录（lucky SSL 任务要求存在）
+# 3) 把 rtp2httpd 3.17.2 配套 LuCI apk 随固件附带，刷机后执行
+#    apk add --allow-untrusted /etc/smooth-upgrade/*.apk 即可装回匹配版本
+mkdir -p files/etc/smooth-upgrade
+cp -f /home/build/immortalwrt/packages/luci-app-rtp2httpd-3.17.2-r1.apk \
+      /home/build/immortalwrt/packages/luci-i18n-rtp2httpd-zh-cn-3.17.2.apk \
+      files/etc/smooth-upgrade/ 2>/dev/null || true
+
+# 4) 证书映射目录（lucky SSL 任务要求存在）
 mkdir -p files/etc/certs
 
 # 构建镜像
