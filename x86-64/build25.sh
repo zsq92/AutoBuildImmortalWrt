@@ -134,15 +134,17 @@ for LUCKY_URL in \
 done
 [ -x files/usr/bin/lucky ] || echo "⚠️ lucky 3.8.1 下载失败，将使用第三方 apk 自带版本"
 
-# 2) rtp2httpd 3.17.2 GitHub 官方 apk 三件套，覆盖源内 26.298 打包版
+# 2) rtp2httpd 3.17.2 GitHub 官方 apk 三件套，覆盖第三方仓库自带的 3.12.2 与源内 26.298
 RTP2_BASE="https://github.com/stackia/rtp2httpd/releases/download/v3.17.2"
 mkdir -p /home/build/immortalwrt/packages
+rm -f /home/build/immortalwrt/packages/*rtp2httpd-3.12.2*.apk
 for RTP2_APK in \
   "rtp2httpd-3.17.2-r1_x86_64.apk" \
   "luci-app-rtp2httpd-3.17.2-r1.apk" \
   "luci-i18n-rtp2httpd-zh-cn-3.17.2.apk"; do
-  if wget -q -T 30 -O "/home/build/immortalwrt/packages/$RTP2_APK" "$RTP2_BASE/$RTP2_APK"; then
-    echo "✅ 已准备 $RTP2_APK"
+  RTP2_LOCAL=$(echo "$RTP2_APK" | sed 's/_x86_64\.apk$/.apk/')
+  if wget -q -T 30 -O "/home/build/immortalwrt/packages/$RTP2_LOCAL" "$RTP2_BASE/$RTP2_APK"; then
+    echo "✅ 已准备 $RTP2_LOCAL"
   else
     echo "⚠️ 下载失败 $RTP2_APK"
   fi
