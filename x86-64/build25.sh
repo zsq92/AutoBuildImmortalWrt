@@ -59,6 +59,14 @@ PACKAGES="$PACKAGES openssh-sftp-server"
 
 # 文件管理器
 PACKAGES="$PACKAGES luci-i18n-filemanager-zh-cn"
+
+# ============= 平滑升级补充：对齐现机已装应用与 Web 架构 =============
+# Web 服务改用 nginx（与现机 /etc/config/nginx + quickfile.locations 一致，sysupgrade 保留配置后直接生效）
+PACKAGES="$PACKAGES nginx-ssl luci-nginx nginx-mod-luci nginx-mod-ubus nginx-ssl-util"
+# 现机已装的官方源插件与常用工具
+PACKAGES="$PACKAGES luci-app-airplay2 shairport-sync-openssl luci-app-mwan3 luci-app-wol luci-app-timewol"
+PACKAGES="$PACKAGES dae daed coreutils wget-ssl unzip zoneinfo-all ip-full ipset tcping"
+PACKAGES="$PACKAGES v2ray-geoip v2ray-geosite"
 # ======== shell/apk-custom-packages.sh =======
 # 合并imm仓库以外的第三方插件 暂时注释
 PACKAGES="$PACKAGES $CUSTOM_PACKAGES"
@@ -105,6 +113,43 @@ if echo "$PACKAGES" | grep -q "luci-app-ssr-plus"; then
 else
     echo "⚪️ 未选择 luci-app-ssr-plus"
 fi
+
+# ============= 平滑升级：固化 lucky 3.8.1 与 rtp2httpd 3.17.2 =============
+# 1) lucky 3.8.1 wanji 官方二进制（双源 + SHA256 校验），覆盖第三方 apk 内的旧版 2.27.2
+LUCKY_SHA256="c81713a6260f9b6d6fb2e7a1a28494f3ff0de0b1e2b0bb53d7694c626b9c435d"
+for LUCKY_URL in \
+  "https://release.66666.host/v3.8.1/3.8.1_wanji/lucky_3.8.1_Linux_x86_64_wanji.tar.gz" \
+  "https://lucky666.cn/release/v3.8.1/3.8.1_wanji/lucky_3.8.1_Linux_x86_64_wanji.tar.gz"; do
+  wget -q -T 25 -O /tmp/lucky381.tar.gz "$LUCKY_URL" || continue
+  if [ "$(sha256sum /tmp/lucky381.tar.gz 2>/dev/null | awk '{print $1}')" = "$LUCKY_SHA256" ]; then
+    LUCKY_BIN=$(tar -tzf /tmp/lucky381.tar.gz | grep -E '(^|/)lucky$' | head -n1)
+    if [ -n "$LUCKY_BIN" ]; then
+      mkdir -p files/usr/bin
+      tar -xzOf /tmp/lucky381.tar.gz "$LUCKY_BIN" > files/usr/bin/lucky
+      chmod 755 files/usr/bin/lucky
+      echo "✅ 已固化 lucky 3.8.1 (sha256 verified)"
+      break
+    fi
+  fi
+done
+[ -x files/usr/bin/lucky ] || echo "⚠️ lucky 3.8.1 下载失败，将使用第三方 apk 自带版本"
+
+# 2) rtp2httpd 3.17.2 GitHub 官方 apk 三件套，覆盖源内 26.298 打包版
+RTP2_BASE="https://github.com/stackia/rtp2httpd/releases/download/v3.17.2"
+mkdir -p /home/build/immortalwrt/packages
+for RTP2_APK in \
+  "rtp2httpd-3.17.2-r1_x86_64.apk" \
+  "luci-app-rtp2httpd-3.17.2-r1.apk" \
+  "luci-i18n-rtp2httpd-zh-cn-3.17.2.apk"; do
+  if wget -q -T 30 -O "/home/build/immortalwrt/packages/$RTP2_APK" "$RTP2_BASE/$RTP2_APK"; then
+    echo "✅ 已准备 $RTP2_APK"
+  else
+    echo "⚠️ 下载失败 $RTP2_APK"
+  fi
+done
+
+# 3) 证书映射目录（lucky SSL 任务要求存在）
+mkdir -p files/etc/certs
 
 # 构建镜像
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Building image with the following packages:"
