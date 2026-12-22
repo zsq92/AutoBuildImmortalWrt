@@ -14,17 +14,11 @@ on:
       custom_router_ip:
         description: "请设置路由器的管理地址(仅对多网口路由器有效) 格式:192.168.x.1 或 10.x.x.1"
         required: true
-        default: "192.168.100.1"
+        default: "192.168.88.1"
       profile:
-        description: '选择软件包空间大小'
+        description: '固件 rootfs 分区大小，单位 MB（如 8192 表示 8G，也支持 8G 写法），原版即为此输入框'
         required: true
-        type: choice
-        default: '2G'
-        options:
-          - '1G'
-          - '2G'
-          - '3G'
-          - '4G'
+        default: '8192'
       enable_store:
         description: "集成 store 商店"
         required: false
@@ -97,19 +91,21 @@ jobs:
         run: |
           profile="${{ github.event.inputs.profile }}"
           case "$profile" in
-            1G)
-              ROOTFS_SIZE=1024
+            *[Gg])
+              ROOTFS_SIZE=$(( ${profile%[Gg]} * 1024 ))
               ;;
-            2G)
-              ROOTFS_SIZE=2048
+            *[!0-9]*)
+              echo "Error: profile must be size in MB (e.g. 8192) or like 8G"
+              exit 1
               ;;
-            3G)
-              ROOTFS_SIZE=3072
-              ;;
-            4G)
-              ROOTFS_SIZE=4096
+            *)
+              ROOTFS_SIZE="$profile"
               ;;
           esac
+          if [ -z "$ROOTFS_SIZE" ] || [ "$ROOTFS_SIZE" -lt 256 ] || [ "$ROOTFS_SIZE" -gt 16384 ]; then
+            echo "Error: ROOTFS_SIZE=$ROOTFS_SIZE out of range (256-16384 MB)"
+            exit 1
+          fi
           echo "ROOTFS_SIZE=$ROOTFS_SIZE" >> $GITHUB_ENV
           include_docker="${{ github.event.inputs.include_docker }}"
           luci_version="${{ github.event.inputs.luci_version }}"
